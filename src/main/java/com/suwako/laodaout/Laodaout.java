@@ -1,18 +1,18 @@
 package com.suwako.laodaout;
 
-import net.minecraft.core.registries.Registries;
+import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Laodaout —— 一个只做一件事的模组。
@@ -31,20 +31,22 @@ public final class Laodaout {
     private static final float SOUND_RANGE = 64.0F;
 
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
-            DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);
+            DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, MOD_ID);
 
     /**
      * 定距（fixed range）音效：可听距离与传入的 volume 无关，始终是 {@link #SOUND_RANGE}。
      * 这样 playSound 用 volume = 1.0 就能保持正常响度，不至于为了传得更远把音量放大四倍。
+     *
+     * <p>字段类型写成 {@link Supplier} 而不是 RegistryObject / DeferredHolder，
+     * 免得跟着注册表实现的类型签名来回改。</p>
      */
-    public static final DeferredHolder<SoundEvent, SoundEvent> MANBAOUT =
-            SOUND_EVENTS.register("manbaout",
-                    () -> SoundEvent.createFixedRangeEvent(
-                            ResourceLocation.fromNamespaceAndPath(MOD_ID, "manbaout"), SOUND_RANGE));
+    public static final Supplier<SoundEvent> MANBAOUT = SOUND_EVENTS.register("manbaout",
+            () -> SoundEvent.createFixedRangeEvent(
+                    new ResourceLocation(MOD_ID, "manbaout"), SOUND_RANGE));
 
-    public Laodaout(IEventBus modBus) {
-        SOUND_EVENTS.register(modBus);
-        NeoForge.EVENT_BUS.addListener(Laodaout::onLivingDeath);
+    public Laodaout() {
+        SOUND_EVENTS.register(FMLJavaModLoadingContext.get().getModEventBus());
+        MinecraftForge.EVENT_BUS.addListener(Laodaout::onLivingDeath);
     }
 
     private static void onLivingDeath(LivingDeathEvent event) {

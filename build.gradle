@@ -1,11 +1,15 @@
 // Laodaout —— 摔落死亡时在死亡位置播放 manbaout 音效的小模组。
-// NeoForge 21.1.x + Minecraft 1.21.1 + Java 21。
+// Minecraft 1.20.1 + Forge 47.x + Java 17（ForgeGradle 6）。
 plugins {
-    id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.144'
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = mod_version
+// 产物名带游戏版本号：laodaout-1.0.0+1.20.1.jar（semver build metadata 写法，Modrinth 生态常用）。
+// 注意只影响文件名与 manifest，mods.toml 里的 version 仍取 ${mod_version} = 1.0.0，
+// 游戏内显示的模组版本不会被 MC 版本号污染。
+version = "${mod_version}+${minecraft_version}"
 group = mod_group_id
 
 base {
@@ -13,55 +17,76 @@ base {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
-neoForge {
-    version = project.neo_version
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
 
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
-        }
-    }
+    // 让 IDE 里的资源路径指向 src/main/resources
+    copyIdeResources = true
 
     runs {
-        client {
-            client()
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
         }
+
+        client {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+
         server {
-            server()
+            property 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
         }
     }
 }
 
 repositories {
+    maven { name = 'MinecraftForge'; url = 'https://maven.minecraftforge.net/' }
     mavenCentral()
 }
 
-processResources {
-    var expandProps = [
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    // Windows 默认按 GBK 读被过滤的文件，中文注释会变乱码，必须显式指定 UTF-8。
+    filteringCharset = 'UTF-8'
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            forge_version_range    : forge_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_version            : mod_version,
             mod_authors            : mod_authors,
             mod_license            : mod_license,
-            mod_description        : mod_description,
-            minecraft_version_range: minecraft_version_range,
-            neo_version_range      : neo_version_range
+            mod_description        : mod_description
     ]
-    inputs.properties(expandProps)
-    filesMatching('META-INF/neoforge.mods.toml') {
-        expand(expandProps)
+    inputs.properties(replaceProperties)
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand(replaceProperties + [project: project])
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 21
+    options.release = 17
 }
 
-jar {
+// FG6 不会自动把 jar 送去重混淆，必须显式 finalize 到 reobfJar，
+// 否则成品 jar 里留的还是开发期的 SRG 名，进游戏直接 NoSuchMethodError。
+tasks.named('jar', Jar).configure {
     manifest {
         attributes([
                 'Specification-Title'     : mod_id,
@@ -73,4 +98,5 @@ jar {
                 'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
         ])
     }
+    finalizedBy 'reobfJar'
 }
