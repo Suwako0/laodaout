@@ -1,0 +1,27 @@
+# Laodaout —— NeoForge 21.1.x（Minecraft 1.21.1）模组元数据。
+# 花括号占位符由 build.gradle 的 processResources 展开（值来自 gradle.properties）。
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "${mod_license}"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+authors = "${mod_authors}"
+description = '''${mod_description}'''
+
+# 服务端负责判定死亡原因并在死亡坐标发包，客户端只需要带上资源包里的音效文件。
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
